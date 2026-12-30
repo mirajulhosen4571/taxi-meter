@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>কুয়েত ট্যাক্সি মিটার</title>
+<meta name="claude:search" content="কুয়েতি দিনারে (KD) কিলোমিটার অনুযায়ী ভাড়া হিসাব করার ডিজিটাল ট্যাক্সি মিটার। GPS বা হাতে লেখা দূরত্ব, অপেক্ষার সময় ও রেট দিয়ে মোট ভাড়া দেখায়। Taxi fare meter calculator in Bengali.">
+<style>
+:root{color-scheme:light;--bg:#f2c200;--ink:#17181a;--card:#fff;--lcd:#101a14;--num:#7dffa8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1b1a14;--ink:#f6efd8;--card:#2a2820}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#1b1a14;--ink:#f6efd8;--card:#2a2820}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hind Siliguri","Noto Sans Bengali",sans-serif}
+main{max-width:420px;margin:auto;padding:16px}
+h1{margin:0 0 12px;font-size:1.5rem}
+.lcd{background:var(--lcd);color:var(--num);border-radius:14px;padding:18px;text-align:right;font-variant-numeric:tabular-nums}
+#fare{font-size:3.4rem;font-weight:700;line-height:1.2}
+.row{display:flex;justify-content:space-between;gap:8px}
+.btns{display:flex;gap:8px;margin:12px 0}
+button,input{font:inherit;border-radius:10px;border:2px solid var(--ink);padding:10px;background:var(--card);color:var(--ink);min-width:0}
+button{flex:1;font-weight:700;cursor:pointer}
+#start{background:var(--ink);color:var(--bg)}
+section{background:var(--card);border-radius:14px;padding:14px;margin-top:12px}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0}
+input{width:110px;text-align:right}
+#msg{min-height:1.5em;margin:4px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>🚕 কুয়েত ট্যাক্সি মিটার</h1>
+<div class="lcd" aria-live="polite">
+<div>মোট ভাড়া</div>
+<div id="fare">KD 0.000</div>
+<div class="row"><span id="km"></span><span id="wait"></span></div>
+</div>
+<div class="btns">
+<button id="start">যাত্রা শুরু</button>
+<button id="pause">অপেক্ষা</button>
+<button id="reset">রিসেট</button>
+</div>
+<p id="msg" role="status">“যাত্রা শুরু” চাপলে GPS দিয়ে দূরত্ব মাপা হবে।</p>
+<section>
+<label>হাতে দূরত্ব যোগ (কিমি)<input id="add" type="number" min="0" step="0.1" inputmode="decimal"></label>
+<div class="btns"><button id="addBtn">দূরত্ব যোগ করুন</button></div>
+</section>
+<section>
+<strong>ভাড়ার রেট (KD, ১ দিনার = ১০০০ ফিলস)</strong>
+<label>শুরুর ভাড়া<input id="base" type="number" min="0" step="0.050" value="0.500"></label>
+<label>শুরুর ভাড়ায় যত কিমি<input id="free" type="number" min="0" step="0.1" value="0"></label>
+<label>প্রতি কিমি<input id="rate" type="number" min="0" step="0.010" value="0.150"></label>
+<label>অপেক্ষা, প্রতি মিনিট<input id="wrate" type="number" min="0" step="0.010" value="0.050"></label>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const bn=(n,d=0)=>n.toLocaleString('bn-BD',{minimumFractionDigits:d,maximumFractionDigits:d});
+let km=0,waitSec=0,on=false,waiting=false,watch=null,last=null,since=0,started=false;
+const val=id=>Math.max(0,parseFloat($(id).value)||0);
+function draw(){
+  const total=(started||km>0||waitSec>0)?val('base')+Math.max(0,km-val('free'))*val('rate')+waitSec/60*val('wrate'):0;
+  $('fare').textContent='KD '+total.toFixed(3);
+  $('km').textContent=bn(km,2)+' কিমি';
+  $('wait').textContent='অপেক্ষা '+bn(Math.floor(waitSec/60))+' মি '+bn(Math.floor(waitSec%60))+' সে';
+}
+function dist(a,b){
+  const r=Math.PI/180,x=Math.sin((b.latitude-a.latitude)*r/2),y=Math.sin((b.longitude-a.longitude)*r/2);
+  return 12742*Math.asin(Math.sqrt(x*x+Math.cos(a.latitude*r)*Math.cos(b.latitude*r)*y*y));
+}
+function stopGps(){if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;last=null}
+function startGps(){
+  if(!navigator.geolocation){$('msg').textContent='GPS পাওয়া যাচ্ছে না। নিচে হাতে দূরত্ব যোগ করুন।';return}
+  $('msg').textContent='GPS সিগন্যাল খোঁজা হচ্ছে…';
+  watch=navigator.geolocation.watchPosition(p=>{
+    const c=p.coords;
+    if(c.accuracy>40){$('msg').textContent='GPS সিগন্যাল দুর্বল।';return}
+    $('msg').textContent='GPS দিয়ে দূরত্ব মাপা হচ্ছে।';
+    if(!last){last=c;return}
+    const d=dist(last,c);
+    if(d>0.015){km+=d;last=c;draw()}
+  },()=>{$('msg').textContent='GPS চালু করা যায়নি। নিচে হাতে দূরত্ব যোগ করুন।'},{enableHighAccuracy:true});
+}
+function tick(){
+  const now=Date.now();
+  if(on&&waiting)waitSec+=(now-since)/1000;
+  since=now;draw();
+}
+setInterval(tick,1000);
+$('start').onclick=()=>{
+  tick();on=!on;waiting=false;$('pause').textContent='অপেক্ষা';
+  $('start').textContent=on?'যাত্রা শেষ':'যাত্রা শুরু';
+  if(on){started=true;startGps()}else{stopGps();$('msg').textContent='যাত্রা শেষ। উপরের অঙ্কটি মোট ভাড়া।'}
+  draw();
+};
+$('pause').onclick=()=>{
+  if(!on){$('msg').textContent='আগে যাত্রা শুরু করুন।';return}
+  tick();waiting=!waiting;$('pause').textContent=waiting?'আবার চলুন':'অপেক্ষা';
+  if(waiting){stopGps();$('msg').textContent='অপেক্ষার সময় গোনা হচ্ছে।'}else startGps();
+};
+$('reset').onclick=()=>{
+  stopGps();km=waitSec=0;on=waiting=started=false;
+  $('start').textContent='যাত্রা শুরু';$('pause').textContent='অপেক্ষা';$('msg').textContent='মিটার রিসেট হয়েছে।';draw();
+};
+$('addBtn').onclick=()=>{km+=val('add');$('add').value='';draw()};
+['base','free','rate','wrate'].forEach(id=>$(id).oninput=draw);
+draw();
+</script>
+</body>
+</html>
