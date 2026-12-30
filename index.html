@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="bn">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>কুয়েত ট্যাক্সি মিটার</title>
-<meta name="claude:search" content="কুয়েতি দিনারে (KD) কিলোমিটার অনুযায়ী ভাড়া হিসাব করার ডিজিটাল ট্যাক্সি মিটার। GPS বা হাতে লেখা দূরত্ব, অপেক্ষার সময় ও রেট দিয়ে মোট ভাড়া দেখায়। Taxi fare meter calculator in Bengali.">
+<title>Kuwait Taxi Meter</title>
+<meta name="claude:search" content="A digital taxi meter that calculates the fare in Kuwaiti dinar from GPS or hand-entered kilometres plus waiting time. Rates are editable.">
 <style>
 :root{color-scheme:light;--bg:#f2c200;--ink:#17181a;--card:#fff;--lcd:#101a14;--num:#7dffa8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1b1a14;--ink:#f6efd8;--card:#2a2820}}
@@ -28,40 +28,40 @@ input{width:110px;text-align:right}
 </head>
 <body>
 <main>
-<h1>🚕 কুয়েত ট্যাক্সি মিটার</h1>
+<h1>🚕 Kuwait Taxi Meter</h1>
 <div class="lcd" aria-live="polite">
-<div>মোট ভাড়া</div>
+<div>Total fare</div>
 <div id="fare">KD 0.000</div>
 <div class="row"><span id="km"></span><span id="wait"></span></div>
 </div>
 <div class="btns">
-<button id="start">যাত্রা শুরু</button>
-<button id="pause">অপেক্ষা</button>
-<button id="reset">রিসেট</button>
+<button id="start">Start trip</button>
+<button id="pause">Waiting</button>
+<button id="reset">Reset</button>
 </div>
-<p id="msg" role="status">“যাত্রা শুরু” চাপলে GPS দিয়ে দূরত্ব মাপা হবে।</p>
+<p id="msg" role="status">Tap “Start trip” to measure distance by GPS.</p>
 <section>
-<label>হাতে দূরত্ব যোগ (কিমি)<input id="add" type="number" min="0" step="0.1" inputmode="decimal"></label>
-<div class="btns"><button id="addBtn">দূরত্ব যোগ করুন</button></div>
+<label>Add distance manually (km)<input id="add" type="number" min="0" step="0.1" inputmode="decimal"></label>
+<div class="btns"><button id="addBtn">Add distance</button></div>
 </section>
 <section>
-<strong>ভাড়ার রেট (KD, ১ দিনার = ১০০০ ফিলস)</strong>
-<label>শুরুর ভাড়া<input id="base" type="number" min="0" step="0.050" value="0.500"></label>
-<label>শুরুর ভাড়ায় যত কিমি<input id="free" type="number" min="0" step="0.1" value="0"></label>
-<label>প্রতি কিমি<input id="rate" type="number" min="0" step="0.010" value="0.150"></label>
-<label>অপেক্ষা, প্রতি মিনিট<input id="wrate" type="number" min="0" step="0.010" value="0.050"></label>
+<strong>Fare rates (KD, 1 dinar = 1000 fils)</strong>
+<label>Starting fare<input id="base" type="number" min="0" step="0.050" value="0.500"></label>
+<label>Km included in starting fare<input id="free" type="number" min="0" step="0.1" value="0"></label>
+<label>Per km<input id="rate" type="number" min="0" step="0.010" value="0.150"></label>
+<label>Waiting, per minute<input id="wrate" type="number" min="0" step="0.010" value="0.050"></label>
 </section>
 </main>
 <script>
 const $=id=>document.getElementById(id);
-const bn=(n,d=0)=>n.toLocaleString('bn-BD',{minimumFractionDigits:d,maximumFractionDigits:d});
-let km=0,waitSec=0,on=false,waiting=false,watch=null,last=null,since=0,started=false;
+const bn=(n,d=0)=>n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+let km=0,waitSec=0,on=false,waiting=false,watch=null,last=null,since=0,started=false,lastFix=0,lastMove=0,auto=false;
 const val=id=>Math.max(0,parseFloat($(id).value)||0);
 function draw(){
   const total=(started||km>0||waitSec>0)?val('base')+Math.max(0,km-val('free'))*val('rate')+waitSec/60*val('wrate'):0;
   $('fare').textContent='KD '+total.toFixed(3);
-  $('km').textContent=bn(km,2)+' কিমি';
-  $('wait').textContent='অপেক্ষা '+bn(Math.floor(waitSec/60))+' মি '+bn(Math.floor(waitSec%60))+' সে';
+  $('km').textContent=bn(km,2)+' km';
+  $('wait').textContent='Waiting '+bn(Math.floor(waitSec/60))+' min '+bn(Math.floor(waitSec%60))+' sec';
 }
 function dist(a,b){
   const r=Math.PI/180,x=Math.sin((b.latitude-a.latitude)*r/2),y=Math.sin((b.longitude-a.longitude)*r/2);
@@ -69,37 +69,40 @@ function dist(a,b){
 }
 function stopGps(){if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;last=null}
 function startGps(){
-  if(!navigator.geolocation){$('msg').textContent='GPS পাওয়া যাচ্ছে না। নিচে হাতে দূরত্ব যোগ করুন।';return}
-  $('msg').textContent='GPS সিগন্যাল খোঁজা হচ্ছে…';
+  if(!navigator.geolocation){$('msg').textContent='GPS is not available. Add distance manually below.';return}
+  $('msg').textContent='Searching for GPS signal…';
   watch=navigator.geolocation.watchPosition(p=>{
     const c=p.coords;
-    if(c.accuracy>40){$('msg').textContent='GPS সিগন্যাল দুর্বল।';return}
-    $('msg').textContent='GPS দিয়ে দূরত্ব মাপা হচ্ছে।';
-    if(!last){last=c;return}
+    if(c.accuracy>40){$('msg').textContent='GPS signal is weak.';return}
+    lastFix=Date.now();
+    $('msg').textContent=auto?'Stopped or slow: waiting charge is running.':'Measuring distance by GPS.';
+    if(!last){last=c;lastMove=Date.now();return}
     const d=dist(last,c);
-    if(d>0.015){km+=d;last=c;draw()}
-  },()=>{$('msg').textContent='GPS চালু করা যায়নি। নিচে হাতে দূরত্ব যোগ করুন।'},{enableHighAccuracy:true});
+    if(d>0.015){km+=d;last=c;lastMove=Date.now();auto=false;draw()}
+  },()=>{$('msg').textContent='Could not start GPS. Add distance manually below.'},{enableHighAccuracy:true});
 }
 function tick(){
   const now=Date.now();
-  if(on&&waiting)waitSec+=(now-since)/1000;
+  auto=on&&!waiting&&watch!==null&&last!==null&&now-lastFix<30000&&now-lastMove>12000;
+  if(on&&(waiting||auto))waitSec+=(now-since)/1000;
+  if(auto)$('msg').textContent='Stopped or slow: waiting charge is running.';
   since=now;draw();
 }
 setInterval(tick,1000);
 $('start').onclick=()=>{
-  tick();on=!on;waiting=false;$('pause').textContent='অপেক্ষা';
-  $('start').textContent=on?'যাত্রা শেষ':'যাত্রা শুরু';
-  if(on){started=true;startGps()}else{stopGps();$('msg').textContent='যাত্রা শেষ। উপরের অঙ্কটি মোট ভাড়া।'}
+  tick();on=!on;waiting=false;$('pause').textContent='Waiting';
+  $('start').textContent=on?'End trip':'Start trip';
+  if(on){started=true;startGps()}else{stopGps();$('msg').textContent='Trip ended. The amount above is the total fare.'}
   draw();
 };
 $('pause').onclick=()=>{
-  if(!on){$('msg').textContent='আগে যাত্রা শুরু করুন।';return}
-  tick();waiting=!waiting;$('pause').textContent=waiting?'আবার চলুন':'অপেক্ষা';
-  if(waiting){stopGps();$('msg').textContent='অপেক্ষার সময় গোনা হচ্ছে।'}else startGps();
+  if(!on){$('msg').textContent='Start a trip first.';return}
+  tick();waiting=!waiting;$('pause').textContent=waiting?'Resume':'Waiting';
+  if(waiting){stopGps();$('msg').textContent='Counting waiting time.'}else startGps();
 };
 $('reset').onclick=()=>{
   stopGps();km=waitSec=0;on=waiting=started=false;
-  $('start').textContent='যাত্রা শুরু';$('pause').textContent='অপেক্ষা';$('msg').textContent='মিটার রিসেট হয়েছে।';draw();
+  $('start').textContent='Start trip';$('pause').textContent='Waiting';$('msg').textContent='Meter has been reset.';draw();
 };
 $('addBtn').onclick=()=>{km+=val('add');$('add').value='';draw()};
 ['base','free','rate','wrate'].forEach(id=>$(id).oninput=draw);
