@@ -103,6 +103,13 @@ $('reset').onclick=()=>{
 };
 $('addBtn').onclick=()=>{km+=val('add');$('add').value='';draw()};
 ['base','free','rate','wrate'].forEach(id=>$(id).oninput=draw);
+let lock=null;
+async function keepAwake(){
+  try{if('wakeLock' in navigator&&document.visibilityState==='visible'&&(!lock||lock.released))lock=await navigator.wakeLock.request('screen')}catch(e){}
+}
+document.addEventListener('visibilitychange',keepAwake);
+document.addEventListener('click',keepAwake);
+keepAwake();
 draw();
 </script>
 </body>
